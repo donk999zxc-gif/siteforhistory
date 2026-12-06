@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Формирование белорусской народности • XIV–XVI вв.</title>
+    <style>
+        :root {
+            --bg: #0c0c0f;
+            --panel: rgba(22, 22, 28, 0.88);
+            --red: #e11d48;
+            --red-bright: #fb7185;
+            --red-glow: rgba(225, 29, 72, 0.45);
+            --text: #f4f4f5;
+            --muted: #a1a1aa;
+            --border: rgba(255, 255, 255, 0.1);
+            --font-scale: 1;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at 28% 50%, #241017 0%, var(--bg) 72%);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            height: 64px;
+            padding: 0 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: rgba(12, 12, 15, 0.85);
+            backdrop-filter: blur(12px);
+            z-index: 20;
+            flex-shrink: 0;
+        }
+        .title-group h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.4px; }
+        .title-group span { color: var(--red); font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; display: block; }
+        .controls { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text);
+            padding: 7px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        .btn:hover { background: var(--red); border-color: var(--red); }
+        .counter { font-size: 0.88rem; color: var(--muted); font-weight: 600; margin-right: 6px; }
+
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            height: calc(100vh - 64px);
+            overflow: hidden;
+        }
+
+        .canvas-area {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        svg.lines {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .orbit-ring {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.14);
+            stroke-width: 1.5;
+        }
+        .ray-base {
+            stroke: rgba(255, 255, 255, 0.12);
+            stroke-width: 2;
+        }
+        .ray-pulse {
+            stroke: var(--red);
+            stroke-width: 3.5;
+            stroke-dasharray: 5 5;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .ray-pulse.visited {
+            opacity: 0.85;
+            animation: currentFlow 0.55s linear infinite;
+        }
+        .ray-pulse.active {
+            stroke: #fda4af;
+            stroke-width: 4;
+            opacity: 1;
+            filter: drop-shadow(0 0 6px var(--red));
+            animation: currentFlow 0.38s linear infinite;
+        }
+        @keyframes currentFlow {
+            from { stroke-dashoffset: 20; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .core {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 176px;
+            height: 176px;
+            border-radius: 50%;
+            background: #17171c;
+            border: 2px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 16px;
+            z-index: 6;
+            cursor: pointer;
+            transition: border-color 0.3s, box-shadow 0.3s, background 0.4s;
+            box-shadow: 0 0 45px rgba(0,0,0,0.75);
+            overflow: hidden;
+        }
+        .core-ornament {
+            position: absolute;
+            inset: 0;
+            opacity: 0.14;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath fill='%23e11d48' d='M16 2h4v4h4v4h4v4h4v4h-4v4h-4v4h-4v4h-4v-4h-4v-4H8v-4H4v-4h4v-4h4V6h4V2zm0 12v8h4v-8h-4z'/%3E%3C/svg%3E");
+            background-position: center;
+            transition: opacity 0.4s;
+            pointer-events: none;
+        }
+        .core:hover, .core.selected {
+            border-color: var(--red);
+            box-shadow: 0 0 35px var(--red-glow);
+        }
+        .core.complete {
+            background: linear-gradient(135deg, #be123c, #881337);
+            border-color: #fda4af;
+            box-shadow: 0 0 65px var(--red-glow);
+        }
+        .core.complete .core-ornament { opacity: 0.28; }
+        .core small { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 4px; position: relative; z-index: 2; }
+        .core.complete small { color: #ffe4e6; }
+        .core strong { font-size: 1.05rem; line-height: 1.2; position: relative; z-index: 2; }
+
+        .node {
+            position: absolute;
+            width: 132px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: #18181d;
+            border: 1px solid var(--border);
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.2s;
+            z-index: 5;
+            transform: translate(-50%, -50%);
+        }
+        .node:hover {
+            transform: translate(-50%, -50%) scale(1.06);
+            border-color: rgba(255,255,255,0.4);
+        }
+        .node.visited {
+            border-color: rgba(225, 29, 72, 0.55);
+            background: #211419;
+        }
+        .node.active {
+            background: var(--red);
+            border-color: #fda4af;
+            box-shadow: 0 0 28px var(--red-glow);
+            transform: translate(-50%, -50%) scale(1.09);
+        }
+        .node-num { font-size: 0.7rem; font-weight: 800; color: var(--red); display: block; margin-bottom: 2px; }
+        .node.active .node-num { color: #ffe4e6; }
+        .node-title { font-size: 0.82rem; font-weight: 600; line-height: 1.2; }
+
+        .info-panel {
+            background: var(--panel);
+            border-left: 1px solid var(--border);
+            backdrop-filter: blur(20px);
+            padding: 36px 40px;
+            height: 100%;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .content-wrap {
+            animation: fadeSlide 0.28s ease;
+        }
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .step-badge { color: var(--red); font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.4px; margin-bottom: 8px; }
+        .info-panel h2 { font-size: calc(1.9rem * var(--font-scale)); margin-bottom: 18px; line-height: 1.2; }
+        .info-panel p { color: #e4e4e7; font-size: calc(1.04rem * var(--font-scale)); line-height: 1.72; margin-bottom: 18px; }
+
+        .kw {
+            font-weight: 700;
+            color: #ffffff;
+            background: rgba(225, 29, 72, 0.2);
+            border-bottom: 2px solid var(--red);
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+
+        .fact-box {
+            background: linear-gradient(135deg, rgba(225, 29, 72, 0.16), rgba(136, 19, 55, 0.22));
+            border: 1px solid rgba(225, 29, 72, 0.35);
+            border-left: 4px solid var(--red);
+            padding: 16px 20px;
+            border-radius: 12px;
+            margin-top: 8px;
+            margin-bottom: 24px;
+        }
+        .fact-title {
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--red-bright);
+            margin-bottom: 6px;
+        }
+        .fact-text {
+            font-size: calc(0.95rem * var(--font-scale));
+            color: #ffe4e6;
+            line-height: 1.55;
+        }
+
+        .lang-widget {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+        }
+        .lang-label {
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--muted);
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .word-list { display: flex; flex-wrap: wrap; gap: 8px; }
+        .word-btn {
+            background: #27272f; border: 1px solid var(--border); color: #fff;
+            padding: 6px 12px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: 0.2s;
+        }
+        .word-btn:hover { border-color: var(--red); }
+        .word-btn.active { background: var(--red); border-color: var(--red); }
+
+        .sources {
+            margin-top: auto;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+            font-size: 0.8rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+        .sources strong { color: #d4d4d8; display: block; margin-bottom: 4px; }
+        .sources a { color: var(--red-bright); text-decoration: none; }
+        .sources a:hover { text-decoration: underline; }
+
+        @media (max-width: 900px) {
+            body { height: auto; overflow: auto; }
+            main { grid-template-columns: 1fr; height: auto; }
+            .canvas-area { height: 520px; }
+            .info-panel { height: auto; border-left: none; border-top: 1px solid var(--border); padding: 26px; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="title-group">
+            <span>XIV–XVI века • История Беларуси</span>
+            <h1>Формирование белорусской народности</h1>
+        </div>
+        <div class="controls">
+            <span class="counter" id="progressText">Изучено: 0 / 9</span>
+            <button class="btn" onclick="changeFont(-0.08)" title="Уменьшить шрифт">A-</button>
+            <button class="btn" onclick="changeFont(0.08)" title="Увеличить шрифт">A+</button>
+            <button class="btn" onclick="toggleFull()" title="На весь экран">⛶ Экран</button>
+            <button class="btn" onclick="prevStep()">← Назад</button>
+            <button class="btn" onclick="nextStep()">Далее →</button>
+        </div>
+    </header>
+    <main>
+        <div class="canvas-area" id="canvas">
+            <svg class="lines" id="svgLines">
+                <circle class="orbit-ring" id="orbitRing"></circle>
+            </svg>
+            <div class="core selected" id="coreNode" onclick="selectStep(0)">
+                <div class="core-ornament"></div>
+                <small id="coreSub">Основа</small>
+                <strong id="coreTitle">Народность</strong>
+            </div>
+        </div>
+        <div class="info-panel" id="infoPanel">
+            <div class="content-wrap" id="contentWrap"></div>
+            <div class="sources">
+                <strong>Источники материалов:</strong>
+                Учебное пособие «История Беларуси» (10 класс, под ред. В. А. Белозоровича) •
+                <a href="https://profil.adu.by/mod/book/view.php?id=1286" target="_blank">Национальный образовательный портал</a> •
+                <a href="https://ru.wikipedia.org/wiki/%D0%91%D0%B5%D0%BB%D0%BE%D1%80%D1%83%D1%81%D1%8B" target="_blank">Википедия: Белорусы</a>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const steps = [
+            {
+                badge: "Введение • Основное понятие",
+                title: "Что такое народность?",
+                paragraphs: [
+                    "<span class='kw'>Народность</span> - это исторически сложившаяся общность людей эпохи феодализма, которая приходит на смену племенам и племенным союзам, но предшествует современной нации. Главные признаки народности: общая территория, понятный всем язык, единая культура, торговые связи и осознание людьми своего единства.",
+                    "Белорусская народность формировалась на протяжении <span class='kw'>XIV-XVI веков</span>. Её основой стали восточнославянские племена <span class='kw'>кривичей, дреговичей и радимичей</span>, которые постепенно смешались с местным <span class='kw'>балтским населением</span> (ятвягами, литвой и аукштайтами)."
+                ],
+                factTitle: "Главная формула",
+                fact: "Кривичи + Дреговичи + Радимичи + Балты = Белорусская народность (XIV-XVI вв.)."
+            },
+            {
+                short: "Территория",
+                badge: "Фактор 01 • География",
+                title: "Этническая территория",
+                paragraphs: [
+                    "Общей территорией формирования стали земли в бассейнах крупных рек: <span class='kw'>Днепра, Припяти, Немана и Западной Двины</span>. В те времена реки заменяли современные шоссе - по ним плыли торговые суда, передавались новости и шли переселенцы.",
+                    "Постепенно старые границы между племенами и удельными княжествами стирались. Этому помогло то, что все белорусские земли оказались объединены внутри одного государства - <span class='kw'>Великого Княжества Литовского</span>."
+                ],
+                factTitle: "Важная деталь",
+                fact: "Отсутствие внутренних таможен и границ позволило жителям Полоцка, Турова, Гродно и Минска свободно общаться и переезжать."
+            },
+            {
+                short: "Условия",
+                badge: "Фактор 02 • Внешние вызовы",
+                title: "Условия формирования",
+                paragraphs: [
+                    "Главным толчком к объединению стала общая внешняя угроза: с северо-запада наступали <span class='kw'>немецкие крестоносцы</span>, а с юга и востока совершали набеги <span class='kw'>монголо-татары</span>. Выжить поодиночке отдельные княжества не могли.",
+                    "В отличие от соседей, на белорусских землях в составе ВКЛ не было разрушительной феодальной раздробленности и постоянных междоусобных войн. Это создало спокойные условия для развития хозяйства и сближения людей."
+                ],
+                factTitle: "Исторический факт",
+                fact: "Совместная победа над Тевтонским орденом в Грюнвальдской битве (1410 г.) наглядно показала силу единства жителей этих земель."
+            },
+            {
+                short: "Государственность",
+                badge: "Фактор 03 • Политика и право",
+                title: "Единая государственность",
+                paragraphs: [
+                    "<span class='kw'>Великое Княжество Литовское (ВКЛ)</span> стало общим политическим домом, в котором формировались белорусы. Государство защищало внешние границы и устанавливало единый порядок управления для всех регионов.",
+                    "Огромную роль сыграли общие законы: <span class='kw'>Судебник Казимира (1468 г.)</span> и три <span class='kw'>Статута ВКЛ (1529, 1566, 1588 гг.)</span>. Они закрепляли равные права сословий на всей территории страны и воспитывали в людях чувство граждан одной державы."
+                ],
+                factTitle: "Рекорд Европы",
+                fact: "Статут ВКЛ 1588 года был одним из самых прогрессивных сводов законов в Европе и действовал на белорусских землях более 250 лет."
+            },
+            {
+                short: "Экономика",
+                badge: "Фактор 04 • Торговля и города",
+                title: "Экономическая жизнь",
+                paragraphs: [
+                    "В XIV-XVI веках активно росли и богатели города: <span class='kw'>Полоцк, Витебск, Минск, Гродно, Брест, Могилев</span>. Многие из них получили <span class='kw'>Магдебургское право</span> (право на самоуправление), что ускорило развитие ремесел и торговли.",
+                    "Крестьяне и купцы из разных уголков края регулярно съезжались на крупные ярмарки, а реформа <span class='kw'>«Волочная помера» (1557 г.)</span> упорядочила сельское хозяйство. Так сложился <span class='kw'>единый внутренний рынок</span>, связавший регионы в одно целое."
+                ],
+                factTitle: "Связь регионов",
+                fact: "Торговля и общие ярмарки сближали жителей разных княжеств быстрее и прочнее любых княжеских указов."
+            },
+            {
+                short: "Религия",
+                badge: "Фактор 05 • Духовная опора",
+                title: "Религия и веротерпимость",
+                paragraphs: [
+                    "Большинство населения белорусских земель исповедовало <span class='kw'>православие</span>. Оно объединяло людей общим календарем праздников, обрядами и моральными правилами, а при церквях и монастырях работали школы и переписывались книги.",
+                    "После Кревской унии (1385 г.) и Реформации в стране распространились <span class='kw'>католицизм и протестантизм</span>. При этом в ВКЛ сохранялась редкая для Европы <span class='kw'>веротерпимость</span>, закрепленная Варшавской конфедерацией 1573 года."
+                ],
+                factTitle: "Уникальность ВКЛ",
+                fact: "Пока в Западной Европе шли кровопролитные религиозные войны, в городах ВКЛ мирно соседствовали церкви, костелы, синагоги и мечети."
+            },
+            {
+                short: "Язык",
+                badge: "Фактор 06 • Главный признак",
+                title: "Старобелорусский язык",
+                paragraphs: [
+                    "На основе местных восточнославянских говоров сформировался <span class='kw'>старобелорусский язык</span>. В живой речи закрепились его фирменные черты: <span class='kw'>«дзеканне», «цеканне», твердое «р» и «аканне»</span>.",
+                    "Этот язык получил статус <span class='kw'>государственного в ВКЛ</span>: на нем писались Статуты и летописи, велось судопроизводство, а первопечатник <span class='kw'>Франциск Скорина</span> в 1517 году издал на понятном народу языке первую печатную книгу."
+                ],
+                hasLangWidget: true,
+                factTitle: "Опережая соседей",
+                fact: "Франциск Скорина напечатал первую книгу в Праге в 1517 году - на 47 лет раньше, чем появилось книгопечатание в Москве."
+            },
+            {
+                short: "Духовная культура",
+                badge: "Фактор 07 • Традиции и искусство",
+                title: "Духовная народная культура",
+                paragraphs: [
+                    "Сложился самобытный и богатый <span class='kw'>фольклор</span>: календарные и семейные песни (купальские, колядные, волочебные, свадебные), сказки, легенды и пословицы. В них закрепились общие черты характера: трудолюбие, доброжелательность и уважение к природе.",
+                    "В архитектуре родился уникальный стиль - <span class='kw'>белорусская готика</span> (знаменитые храмы-крепости в Сынковичах и Мурованке), а поэт <span class='kw'>Николай Гусовский</span> прославил родной край в Европе своей поэмой «Песня пра зубра» (1523 г.)."
+                ],
+                factTitle: "Европейское признание",
+                fact: "Поэма «Песня пра зубра» была написана на латыни для Папы Римского и впервые открыла природу и историю Беларуси европейским читателям."
+            },
+            {
+                short: "Материальная культура",
+                badge: "Фактор 08 • Быт и стиль",
+                title: "Материальная народная культура",
+                paragraphs: [
+                    "По всему краю установились единые традиции в быту. Люди строили похожие срубные <span class='kw'>деревянные избы</span> с двускатными крышами, носили одежду из <span class='kw'>льна и шерсти</span> (рубахи, свитки, андараки, тканые пояса).",
+                    "Одежду и рушники украшал самобытный <span class='kw'>красно-белый геометрический орнамент</span>, в котором шифровались пожелания урожая, здоровья и защиты. Сложилась и национальная кухня на основе зерновых, овощей и лесных даров."
+                ],
+                factTitle: "Кухня без картошки",
+                fact: "Картофель появился в Беларуси только в XVIII веке. В XIV-XVI веках основу стола составляли ржаной хлеб, каши, жур, верещака, грибы и мед."
+            },
+            {
+                short: "Самосознание",
+                badge: "Фактор 09 • Главный итог",
+                title: "Самосознание и самоназвание",
+                paragraphs: [
+                    "Главным итогом трех столетий стало появление <span class='kw'>этнического самосознания</span>. Люди перестали делить себя только по старым племенам или городам («полочане», «пинчуки», «туровцы») и осознали себя единым народом.",
+                    "В XVI веке за населением наших земель закрепляется общее название <span class='kw'>«литвины»</span> (по названию государства ВКЛ), а к жителям восточных земель (Полоцкой, Витебской, Могилевской) все чаще применяется имя <span class='kw'>«белорусы»</span>, которое позже стало общим для всех."
+                ],
+                factTitle: "Главный итог",
+                fact: "Появление общего самоназвания и понимание своего единства означает, что к концу XVI века формирование белорусской народности успешно завершилось."
+            }
+        ];
+
+        let current = 0;
+        let fontScale = 1;
+        const visited = new Set();
+        const canvas = document.getElementById('canvas');
+        const svg = document.getElementById('svgLines');
+
+        for (let i = 1; i <= 9; i++) {
+            const base = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            base.setAttribute('class', 'ray-base');
+            base.id = 'base-' + i;
+            svg.appendChild(base);
+
+            const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            pulse.setAttribute('class', 'ray-pulse');
+            pulse.id = 'pulse-' + i;
+            svg.appendChild(pulse);
+
+            const node = document.createElement('div');
+            node.className = 'node';
+            node.id = 'node-' + i;
+            node.innerHTML = `<span class="node-num">0${i}</span><div class="node-title">${steps[i].short}</div>`;
+            node.onclick = () => selectStep(i);
+            canvas.appendChild(node);
+        }
+
+        function layoutNodes() {
+            const rect = canvas.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const radius = Math.min(cx, cy) * 0.72;
+
+            const ring = document.getElementById('orbitRing');
+            ring.setAttribute('cx', cx);
+            ring.setAttribute('cy', cy);
+            ring.setAttribute('r', radius);
+
+            for (let i = 1; i <= 9; i++) {
+                const angle = ((i - 1) * (360 / 9) - 90) * (Math.PI / 180);
+                const x = cx + radius * Math.cos(angle);
+                const y = cy + radius * Math.sin(angle);
+
+                const node = document.getElementById('node-' + i);
+                node.style.left = x + 'px';
+                node.style.top = y + 'px';
+
+                ['base-', 'pulse-'].forEach(prefix => {
+                    const line = document.getElementById(prefix + i);
+                    line.setAttribute('x1', cx);
+                    line.setAttribute('y1', cy);
+                    line.setAttribute('x2', x);
+                    line.setAttribute('y2', y);
+                });
+            }
+        }
+
+        function renderContent(idx) {
+            const s = steps[idx];
+            const wrap = document.getElementById('contentWrap');
+            let html = `<div class="step-badge">${s.badge}</div><h2>${s.title}</h2>`;
+            s.paragraphs.forEach(p => { html += `<p>${p}</p>`; });
+
+            if (s.hasLangWidget) {
+                html += `
+                <div class="lang-widget">
+                    <span class="lang-label">Кликни на слово, чтобы увидеть особенности языка:</span>
+                    <div class="word-list">
+                        <button class="word-btn" onclick="flipWord(this, 'День', 'Дзень')">День</button>
+                        <button class="word-btn" onclick="flipWord(this, 'Тихо', 'Ціха')">Тихо</button>
+                        <button class="word-btn" onclick="flipWord(this, 'Вода', 'Вада')">Вода</button>
+                        <button class="word-btn" onclick="flipWord(this, 'Река', 'Рака')">Река</button>
+                        <button class="word-btn" onclick="flipWord(this, 'Гости', 'Госці')">Гости</button>
+                    </div>
+                </div>`;
+            }
+
+            html += `
+            <div class="fact-box">
+                <div class="fact-title">${s.factTitle}</div>
+                <div class="fact-text">${s.fact}</div>
+            </div>`;
+
+            wrap.innerHTML = html;
+            wrap.style.animation = 'none';
+            wrap.offsetHeight;
+            wrap.style.animation = null;
+            document.getElementById('infoPanel').scrollTop = 0;
+        }
+
+        function flipWord(btn, oldW, newW) {
+            btn.classList.toggle('active');
+            btn.textContent = btn.classList.contains('active') ? newW : oldW;
+        }
+
+        function selectStep(idx) {
+            current = idx;
+            if (idx > 0) visited.add(idx);
+
+            const core = document.getElementById('coreNode');
+            core.classList.toggle('selected', idx === 0);
+            const isDone = visited.size === 9;
+            core.classList.toggle('complete', isDone);
+            document.getElementById('coreSub').textContent = isDone ? 'ИТОГ • XVI ВЕК' : 'Основа';
+            document.getElementById('coreTitle').textContent = isDone ? 'Народность создана' : 'Народность';
+
+            for (let i = 1; i <= 9; i++) {
+                const node = document.getElementById('node-' + i);
+                const pulse = document.getElementById('pulse-' + i);
+                node.classList.toggle('active', i === idx);
+                node.classList.toggle('visited', visited.has(i));
+                pulse.classList.toggle('visited', visited.has(i));
+                pulse.classList.toggle('active', i === idx);
+            }
+
+            document.getElementById('progressText').textContent = `Изучено: ${visited.size} / 9`;
+            renderContent(idx);
+        }
+
+        function nextStep() { selectStep((current + 1) % 10); }
+        function prevStep() { selectStep((current - 1 + 10) % 10); }
+
+        function changeFont(delta) {
+            fontScale = Math.min(1.3, Math.max(0.85, fontScale + delta));
+            document.documentElement.style.setProperty('--font-scale', fontScale);
+        }
+
+        function toggleFull() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        }
+
+        window.addEventListener('resize', layoutNodes);
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') nextStep();
+            if (e.key === 'ArrowLeft') prevStep();
+        });
+
+        layoutNodes();
+        renderContent(0);
+    </script>
+</body>
+</html>
